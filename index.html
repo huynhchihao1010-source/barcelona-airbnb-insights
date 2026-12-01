@@ -1,0 +1,1145 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Barcelona Airbnb Insights</title>
+<meta name="description" content="Interactive dashboard of 18,838 Barcelona Airbnb listings: prices, neighbourhoods, traveller segments and host types. Every chart filters the page.">
+<meta property="og:title" content="Barcelona Airbnb Insights">
+<meta property="og:description" content="Interactive dashboard of 18,838 Barcelona Airbnb listings. Drag the price range and every number follows.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="assets/preview.png">
+<meta name="theme-color" content="#26236e">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2326236e'/%3E%3Cpath d='M7 23V13l9-6 9 6v10z' fill='%23ffc845'/%3E%3Crect x='13' y='16' width='6' height='7' fill='%23d6336c'/%3E%3C/svg%3E">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<style>
+  :root {
+    color-scheme: light dark;
+    --color-fg: #1f1e2b;
+    --color-fg-muted: #66657a;
+    --color-bg: #f6f5fa;
+    --color-panel: #ffffff;
+    --color-border-line: #e3e1ec;
+    --color-ok: #23864f;
+    --color-warn: #b5651d;
+    --color-bad: #c0392b;
+    --font-anthropic-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --font-anthropic-serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+    --cds-radius: 12px;
+    --cds-font-size-caption: 12px;
+    --cds-font-size-body: 14.5px;
+    --cds-text-secondary: #66657a;
+    --cds-chart-axis: #c9c7d6;
+    --cds-chart-grid: #ecebf3;
+    --cds-chart-reference: #77758c;
+    --cds-surface-popover: #ffffff;
+    --cds-border: #dddbe7;
+    --cds-shadow-popover: 0 6px 20px rgba(30, 28, 90, .16);
+    --cds-dur-slow: 420ms;
+    --cds-ease-out: cubic-bezier(.2, .8, .2, 1);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --color-fg: #ecebf5; --color-fg-muted: #a9a7bf; --color-bg: #12111c; --color-panel: #1c1b2a; --color-border-line: #33324a;
+      --color-ok: #52c58a; --color-warn: #e6a547; --color-bad: #ff7a7a; --cds-text-secondary: #a9a7bf;
+      --cds-chart-axis: #4a4863; --cds-chart-grid: #2a293c; --cds-chart-reference: #8e8ba8;
+      --cds-surface-popover: #262537; --cds-border: #3b3a52; --cds-shadow-popover: 0 6px 20px rgba(0, 0, 0, .5);
+    }
+  }
+  :root[data-theme="dark"] {
+    --color-fg: #ecebf5; --color-fg-muted: #a9a7bf; --color-bg: #12111c; --color-panel: #1c1b2a; --color-border-line: #33324a;
+    --color-ok: #52c58a; --color-warn: #e6a547; --color-bad: #ff7a7a; --cds-text-secondary: #a9a7bf;
+    --cds-chart-axis: #4a4863; --cds-chart-grid: #2a293c; --cds-chart-reference: #8e8ba8;
+    --cds-surface-popover: #262537; --cds-border: #3b3a52; --cds-shadow-popover: 0 6px 20px rgba(0, 0, 0, .5);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--color-bg); color: var(--color-fg); font-family: var(--font-anthropic-sans); font-size: var(--cds-font-size-body); -webkit-font-smoothing: antialiased; }
+  .page { max-width: 1440px; margin: 0 auto; padding: 16px; }
+  .dash-select { appearance: none; -webkit-appearance: none; border: 1px solid var(--color-border-line); border-radius: 8px; padding: 7px 30px 7px 10px; font: 13px var(--font-anthropic-sans); color: var(--color-fg); background-color: var(--color-panel);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%2366657a' stroke-width='1.5'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 10px center; cursor: pointer; }
+  .dash-select:focus-visible { outline: 2px solid #ff7f50; outline-offset: 2px; }
+  .dash-skeleton { position: relative; color: transparent !important; }
+  .dash-skeleton > * { visibility: hidden; }
+  .dash-skeleton::after { content: ""; position: absolute; inset: 8px; border-radius: 6px; background: linear-gradient(90deg, var(--color-border-line), color-mix(in srgb, var(--color-border-line) 40%, transparent), var(--color-border-line)); background-size: 200% 100%; animation: dash-shimmer 1.4s linear infinite; }
+  .bcn-kpi .dash-skeleton::after, .bcn-lede .dash-skeleton::after { inset: 25% 20%; }
+  @keyframes dash-shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+  @media (prefers-reduced-motion: reduce) { .dash-skeleton::after { animation: none; } }
+  .site-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 20px; padding: 14px 4px 4px; font-size: 12px; color: var(--color-fg-muted); line-height: 1.5; }
+  .site-foot a { color: inherit; text-underline-offset: 2px; }
+  .site-foot a:hover { color: var(--color-fg); }
+  .theme-btn { border: 1px solid var(--color-border-line); background: var(--color-panel); color: var(--color-fg-muted); border-radius: 999px; padding: 3px 10px; font: 600 11.5px var(--font-anthropic-sans); cursor: pointer; }
+  .theme-btn:hover { color: var(--color-fg); }
+  noscript p { padding: 20px; }
+</style>
+<script src="runtime.js"></script>
+</head>
+<body>
+<main class="page">
+<noscript><p>This dashboard needs JavaScript to draw its charts.</p></noscript>
+<style>
+  .bcn {
+    --bcn-brown: #26236e;
+    --bcn-rust: #d6336c;
+    --bcn-orange: #ff7f50;
+    --bcn-sand: #ffc845;
+    --bcn-cream: #fff4dc;
+    --bcn-slate: #22b3a6;
+    --bcn-steel: #3d6ff2;
+    --bcn-ink: var(--color-fg);
+    --bcn-head: #26236e;
+    --bcn-value: #d6336c;
+    --bcn-ground: color-mix(in srgb, var(--color-bg) 92%, #4b4fb8 8%);
+    --bcn-card: var(--color-panel);
+    --bcn-line: var(--color-border-line);
+    --bcn-strip: color-mix(in srgb, var(--color-panel) 88%, #d6336c 12%);
+    --bcn-soft: color-mix(in srgb, var(--color-panel) 86%, #26236e 14%);
+    display: grid;
+    gap: 12px;
+    padding: 12px;
+    background: var(--bcn-ground);
+    border-radius: var(--cds-radius);
+    font-family: var(--font-anthropic-sans);
+    color: var(--bcn-ink);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) .bcn { --bcn-head: #b7bcff; --bcn-value: #ff8fb3; --bcn-brown: #5156d6; }
+  }
+  :root[data-theme="dark"] .bcn { --bcn-head: #b7bcff; --bcn-value: #ff8fb3; --bcn-brown: #5156d6; }
+
+  .bcn-card { background: var(--bcn-card); border: 1px solid var(--bcn-line); border-radius: 10px; box-shadow: 0 1px 3px rgba(30, 28, 90, .14); min-width: 0; }
+  .bcn-top { display: grid; grid-template-columns: minmax(180px, 230px) 1fr; gap: 12px; align-items: stretch; }
+  .bcn-brand { display: flex; flex-direction: column; justify-content: center; gap: 6px; padding: 8px 4px; text-align: center; }
+  .bcn-brand h1 { margin: 0; font-family: var(--font-anthropic-serif); font-weight: 400; font-size: 34px; line-height: 1.05; color: var(--bcn-head); text-wrap: balance; }
+  .bcn-brand p { margin: 0; font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+
+  .bcn-filters { display: grid; grid-template-columns: minmax(220px, 1.2fr) minmax(180px, 1fr) minmax(260px, 1.4fr); gap: 16px; padding: 12px 14px; }
+  .bcn-f { display: grid; gap: 7px; align-content: start; min-width: 0; }
+  .bcn-label { font-size: 12px; font-weight: 600; color: var(--bcn-head); letter-spacing: .02em; }
+  .bcn-label-row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  .bcn-range-read { font-size: 12px; font-variant-numeric: tabular-nums; color: var(--color-fg-muted); white-space: nowrap; }
+  .bcn-range-read b { color: var(--bcn-value); font-weight: 700; }
+
+  /* one track, two thumbs */
+  .bcn-dual { position: relative; height: 26px; touch-action: none; }
+  .bcn-track, .bcn-fill { position: absolute; top: 11px; height: 4px; border-radius: 2px; pointer-events: none; }
+  .bcn-track { left: 9px; right: 9px; background: var(--bcn-line); }
+  .bcn-fill { left: 9px; right: 9px; background: var(--bcn-rust); }
+  .bcn-dual input[type=range] { position: absolute; inset: 0; width: 100%; height: 26px; margin: 0; background: none; pointer-events: none; -webkit-appearance: none; appearance: none; }
+  .bcn-dual input[type=range]::-webkit-slider-runnable-track { background: none; height: 26px; }
+  .bcn-dual input[type=range]::-moz-range-track { background: none; }
+  .bcn-dual input[type=range]::-webkit-slider-thumb { pointer-events: auto; -webkit-appearance: none; width: 18px; height: 18px; margin-top: 4px; border-radius: 50%; background: var(--color-panel); border: 3px solid var(--bcn-rust); box-shadow: 0 1px 3px rgba(30, 28, 90, .3); cursor: grab; }
+  .bcn-dual input[type=range]::-moz-range-thumb { pointer-events: auto; width: 12px; height: 12px; border-radius: 50%; background: var(--color-panel); border: 3px solid var(--bcn-rust); box-shadow: 0 1px 3px rgba(30, 28, 90, .3); cursor: grab; }
+  .bcn-dual input[type=range]:active::-webkit-slider-thumb { cursor: grabbing; transform: scale(1.12); }
+  .bcn-dual input[type=range]:focus-visible::-webkit-slider-thumb { outline: 2px solid var(--bcn-orange); outline-offset: 2px; }
+
+  .bcn-presets { display: flex; flex-wrap: wrap; gap: 5px; }
+  .bcn-pill { border: 1px solid var(--bcn-line); background: var(--color-panel); color: var(--color-fg); border-radius: 999px; padding: 4px 10px; font: 600 11.5px var(--font-anthropic-sans); cursor: pointer; transition: background-color .15s, color .15s, border-color .15s; }
+  .bcn-pill:hover { border-color: var(--bcn-rust); }
+  .bcn-pill.is-on { background: var(--bcn-rust); border-color: var(--bcn-rust); color: #fff; }
+  .bcn-pill:focus-visible, .bcn-btn:focus-visible, .bcn-chip:focus-visible, .bcn-legend button:focus-visible { outline: 2px solid var(--bcn-orange); outline-offset: 2px; }
+
+  .bcn-f .dash-select { width: 100%; }
+  .bcn-btns { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .bcn-btn { background: var(--bcn-brown); color: #fff; border: 0; border-radius: 6px; padding: 7px 12px; font: 600 12px var(--font-anthropic-sans); cursor: pointer; }
+  .bcn-btn:hover { filter: brightness(1.12); }
+  .bcn-guide { font-size: 12px; color: var(--color-fg-muted); }
+  .bcn-guide summary { display: inline-block; background: var(--bcn-soft); color: var(--bcn-head); border-radius: 6px; padding: 7px 12px; font-weight: 600; cursor: pointer; list-style: none; }
+  .bcn-guide summary::-webkit-details-marker { display: none; }
+  .bcn-guide[open] summary { margin-bottom: 6px; }
+  .bcn-guide ul { margin: 0; padding-left: 16px; display: grid; gap: 3px; }
+
+  .bcn-segs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 10px; }
+  .bcn-seg { display: flex; align-items: center; gap: 7px; font-size: 12px; cursor: pointer; min-width: 0; border-radius: 6px; transition: opacity .2s; }
+  .bcn-seg.is-off { opacity: .5; }
+  .bcn-seg input { accent-color: var(--bcn-rust); margin: 0; flex: none; }
+  .bcn-seg svg { width: 44px; height: 30px; border-radius: 5px; flex: none; }
+  .bcn-seg span { min-width: 0; line-height: 1.2; }
+
+  .bcn-insight { display: grid; gap: 8px; padding: 10px 14px; }
+  .bcn-lede { margin: 0; font-size: var(--cds-font-size-body); line-height: 1.5; }
+  .bcn-lede b { color: var(--bcn-value); }
+  .bcn-active-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 26px; }
+  .bcn-active { display: contents; }
+  .bcn-chip { display: inline-flex; align-items: center; gap: 6px; border: 0; border-radius: 999px; padding: 4px 6px 4px 10px; background: var(--bcn-soft); color: var(--bcn-head); font: 600 11.5px var(--font-anthropic-sans); cursor: pointer; }
+  .bcn-chip i { font-style: normal; display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; background: var(--bcn-head); color: var(--color-panel); font-size: 11px; line-height: 1; }
+  .bcn-chip:hover i { background: var(--bcn-rust); }
+  .bcn-clear { border: 0; background: none; color: var(--bcn-rust); font: 600 11.5px var(--font-anthropic-sans); cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+  .bcn-hint { font-size: 11.5px; color: var(--color-fg-muted); }
+
+  .bcn-main { display: grid; grid-template-columns: minmax(170px, 220px) 1fr; gap: 12px; }
+  .bcn-kpis { display: grid; gap: 10px; align-content: start; }
+  .bcn-kpi { overflow: hidden; text-align: center; }
+  .bcn-kpi h3 { margin: 0; padding: 7px 8px; font-size: 12px; font-weight: 700; color: var(--bcn-head); background: var(--bcn-strip); border-bottom: 1px solid var(--bcn-line); }
+  .bcn-kpi .bcn-big { padding: 10px 8px 8px; font-size: 26px; line-height: 1.15; color: var(--bcn-value); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .bcn-kpi small { display: block; padding: 0 8px 10px; font-size: 11px; color: var(--color-fg-muted); }
+  .bcn-delta b { font-weight: 700; font-variant-numeric: tabular-nums; }
+  .bcn-delta b.is-good { color: var(--color-ok); }
+  .bcn-delta b.is-bad { color: var(--color-bad); }
+  .bcn-delta b.is-warn { color: var(--color-warn); }
+  .bcn-delta b.is-flat { color: var(--color-fg-muted); }
+
+  .bcn-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; min-width: 0; }
+  .bcn-extra { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  .bcn-panel { display: flex; flex-direction: column; overflow: hidden; }
+  .bcn-panel h2 { margin: 0; padding: 9px 12px; font-size: 13px; font-weight: 700; color: var(--bcn-head); border-bottom: 1px solid var(--bcn-line); text-wrap: balance; display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+  .bcn-panel h2 span { font-size: 10.5px; font-weight: 600; color: var(--color-fg-muted); white-space: nowrap; }
+  .bcn-panel p.bcn-note { margin: 0; padding: 0 12px 10px; font-size: 11.5px; color: var(--color-fg-muted); line-height: 1.45; }
+  .bcn-chart { position: relative; min-height: 300px; padding: 6px 8px; }
+  .bcn-chart.tall { min-height: 340px; }
+  .bcn-chart svg { display: block; width: 100%; overflow: visible; }
+  .bcn-chart canvas { display: block; position: absolute; }
+  .bcn-chart text { font-family: var(--font-anthropic-sans); }
+  .bcn-chart .tick text { fill: var(--cds-text-secondary); font-size: 11px; }
+  .bcn-chart .tick line, .bcn-chart .domain { stroke: var(--cds-chart-axis); }
+  .bcn-chart .grid line { stroke: var(--cds-chart-grid); }
+  .bcn-chart .grid .domain { display: none; }
+  .bcn-chart .bcn-hit { cursor: pointer; }
+  .bcn-chart .selection { fill: var(--bcn-rust); fill-opacity: .08; stroke: var(--bcn-rust); stroke-opacity: .5; shape-rendering: crispEdges; }
+  .bcn-chart .handle { fill: var(--bcn-rust); fill-opacity: .55; rx: 2px; }
+  .bcn-axis-title { fill: var(--cds-text-secondary); font-size: 11px; }
+  .bcn-lab { fill: var(--color-fg); font-size: 11px; }
+  .bcn-lab-strong { fill: var(--color-fg); font-size: 11.5px; font-weight: 600; paint-order: stroke; stroke: var(--color-panel); stroke-width: 3px; stroke-linejoin: round; pointer-events: none; }
+  .bcn-quad { fill: var(--cds-text-secondary); font-size: 10.5px; font-style: italic; }
+  .bcn-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 6px; padding: 2px 8px 10px; font-size: 11px; color: var(--color-fg-muted); }
+  .bcn-legend > span { padding: 3px 6px; }
+  .bcn-legend button { border: 1px solid transparent; background: none; border-radius: 999px; padding: 3px 8px; font: 11px var(--font-anthropic-sans); color: var(--color-fg-muted); cursor: pointer; transition: opacity .2s, border-color .2s; }
+  .bcn-legend button:hover { border-color: var(--bcn-line); color: var(--color-fg); }
+  .bcn-legend button.is-on { border-color: var(--bcn-head); color: var(--color-fg); font-weight: 600; }
+  .bcn-legend button.is-dim { opacity: .45; }
+  .bcn-legend i { display: inline-block; width: 11px; height: 11px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+  .bcn-tip { position: absolute; pointer-events: none; z-index: 5; background: var(--cds-surface-popover); border: 1px solid var(--cds-border); box-shadow: var(--cds-shadow-popover); border-radius: 6px; padding: 7px 9px; font-size: 12px; line-height: 1.4; color: var(--color-fg); max-width: 230px; }
+  .bcn-tip b { color: var(--bcn-value); }
+  .bcn-tip span { color: var(--cds-text-secondary); }
+  .bcn-tip em { display: block; margin-top: 3px; font-style: normal; font-size: 11px; color: var(--cds-text-secondary); }
+  .bcn-fail { padding: 30px 12px; text-align: center; color: var(--color-bad); font-size: 13px; }
+  .bcn-fail.is-empty { color: var(--color-fg-muted); }
+
+  .bcn-about { padding: 10px 14px; font-size: 12px; color: var(--color-fg-muted); line-height: 1.5; }
+  .bcn-about summary { cursor: pointer; font-weight: 600; color: var(--bcn-head); }
+  .bcn-about dl { display: grid; grid-template-columns: minmax(130px, 200px) 1fr; gap: 4px 14px; margin: 10px 0 2px; }
+  .bcn-about dt { font-weight: 600; color: var(--color-fg); }
+  .bcn-about dd { margin: 0; }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .bcn-pop { animation: bcn-pop var(--cds-dur-slow, 420ms) var(--cds-ease-out, ease-out); }
+    @keyframes bcn-pop { from { opacity: .25; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+  }
+
+  @media (max-width: 980px) {
+    .bcn-filters { grid-template-columns: 1fr 1fr; }
+    .bcn-filters .bcn-f:last-child { grid-column: 1 / -1; }
+    .bcn-extra { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 760px) {
+    .bcn-top, .bcn-main, .bcn-grid { grid-template-columns: 1fr; }
+    .bcn-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .bcn-filters { grid-template-columns: 1fr; }
+    .bcn-brand h1 { font-size: 28px; }
+    .bcn-about dl { grid-template-columns: 1fr; }
+  }
+  @media print { .bcn-btns, .bcn-guide, .bcn-presets, .bcn-dual, .bcn-clear, .bcn-chip i { display: none; } .bcn-about { display: block; } }
+</style>
+
+<div class="bcn" id="bcn">
+  <div class="bcn-top">
+    <div class="bcn-brand" id="title">
+      <h1>Barcelona Airbnb Insights</h1>
+      <p>Inside Airbnb survey · 23–28 July 2017 · prices per night</p>
+    </div>
+
+    <div class="bcn-card bcn-filters" id="filters">
+      <div class="bcn-f" id="price-filter">
+        <div class="bcn-label-row">
+          <span class="bcn-label">Price per night</span>
+          <span class="bcn-range-read"><b data-draw="pmin-read">—</b> to <b data-draw="pmax-read">—</b></span>
+        </div>
+        <div class="bcn-dual">
+          <div class="bcn-track"></div>
+          <div class="bcn-fill" id="bcn-fill"></div>
+          <input type="range" id="bcn-pmin" min="0" max="400" step="5" value="0" aria-label="Minimum price per night">
+          <input type="range" id="bcn-pmax" min="0" max="400" step="5" value="400" aria-label="Maximum price per night">
+        </div>
+        <div class="bcn-presets" role="group" aria-label="Price presets">
+          <button type="button" class="bcn-pill" data-lo="0" data-hi="400">Any</button>
+          <button type="button" class="bcn-pill" data-lo="0" data-hi="50">Up to 50</button>
+          <button type="button" class="bcn-pill" data-lo="50" data-hi="100">50–100</button>
+          <button type="button" class="bcn-pill" data-lo="100" data-hi="200">100–200</button>
+          <button type="button" class="bcn-pill" data-lo="200" data-hi="400">200+</button>
+        </div>
+      </div>
+
+      <div class="bcn-f">
+        <label class="bcn-label" for="bcn-nb">Neighbourhood</label>
+        <select class="dash-select" id="bcn-nb" aria-label="Neighbourhood">
+          <option value="">All neighbourhoods</option>
+          <option>Ciutat Vella</option>
+          <option>Eixample</option>
+          <option>Gràcia</option>
+          <option>Horta-Guinardó</option>
+          <option>Les Corts</option>
+          <option>Nou Barris</option>
+          <option>Sant Andreu</option>
+          <option>Sant Martí</option>
+          <option>Sants-Montjuïc</option>
+          <option>Sarrià-Sant Gervasi</option>
+        </select>
+        <label class="bcn-label" for="bcn-rt">Room type</label>
+        <select class="dash-select" id="bcn-rt" aria-label="Room type">
+          <option value="">All room types</option>
+          <option>Entire home/apt</option>
+          <option>Private room</option>
+          <option>Shared room</option>
+        </select>
+        <div class="bcn-btns">
+          <button type="button" class="bcn-btn" id="bcn-reset">Reset all</button>
+          <details class="bcn-guide" id="guide">
+            <summary>How to use</summary>
+            <ul>
+              <li>Drag the price handles, or drag across the price chart; every number follows as you move.</li>
+              <li>Click a district, bar, bubble, heatmap cell or host dot to filter the whole page. Click it again to undo.</li>
+              <li>Click a room type in the bar chart legend to show only that type.</li>
+              <li>Each chart keeps its own context and highlights what you picked.</li>
+              <li>Ratings count only listings with three or more reviews.</li>
+            </ul>
+          </details>
+        </div>
+      </div>
+
+      <div class="bcn-f">
+        <span class="bcn-label">Traveller segment</span>
+        <div class="bcn-segs">
+          <label class="bcn-seg"><input type="checkbox" class="bcn-segbox" value="Solo Travellers" checked>
+            <svg viewBox="0 0 44 30" role="img" aria-label="Solo traveller"><rect width="44" height="30" fill="#3d6ff2"/><circle cx="22" cy="10" r="4" fill="#fff4dc"/><path d="M15 26c0-5 3-9 7-9s7 4 7 9z" fill="#fff4dc"/><rect x="29" y="15" width="6" height="9" rx="1" fill="#ffc845"/></svg>
+            <span>Solo travellers<br><small>private or shared room, 1–2 guests</small></span></label>
+          <label class="bcn-seg"><input type="checkbox" class="bcn-segbox" value="Couples / Honeymoon" checked>
+            <svg viewBox="0 0 44 30" role="img" aria-label="Couple"><rect width="44" height="30" fill="#d6336c"/><circle cx="17" cy="10" r="3.6" fill="#fff4dc"/><circle cx="27" cy="10" r="3.6" fill="#fff4dc"/><path d="M10 26c0-5 3-8 7-8s5 2 5 4c0-2 1-4 5-4s7 3 7 8z" fill="#fff4dc"/><path d="M22 6.5c-1-1.6-3.4-.8-2.6 1.1L22 10l2.6-2.4c.8-1.9-1.6-2.7-2.6-1.1z" fill="#ffc845"/></svg>
+            <span>Couples / honeymoon<br><small>entire home for 2</small></span></label>
+          <label class="bcn-seg"><input type="checkbox" class="bcn-segbox" value="Groups / Family / Friends" checked>
+            <svg viewBox="0 0 44 30" role="img" aria-label="Group"><rect width="44" height="30" fill="#26236e"/><circle cx="12" cy="12" r="3" fill="#ffc845"/><circle cx="22" cy="9" r="3.4" fill="#fff4dc"/><circle cx="32" cy="12" r="3" fill="#ffc845"/><path d="M6 26c0-4 3-7 6-7s6 3 6 7zM15 26c0-5 3-9 7-9s7 4 7 9zM26 26c0-4 3-7 6-7s6 3 6 7z" fill="#fff4dc"/></svg>
+            <span>Groups / family<br><small>entire home, 4+ guests</small></span></label>
+          <label class="bcn-seg"><input type="checkbox" class="bcn-segbox" value="Other" checked>
+            <svg viewBox="0 0 44 30" role="img" aria-label="Other stays"><rect width="44" height="30" fill="#22b3a6"/><path d="M10 24V14l12-7 12 7v10z" fill="#fff4dc"/><rect x="19" y="17" width="6" height="7" fill="#d6336c"/></svg>
+            <span>Other stays<br><small>3-guest homes, hostels</small></span></label>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="bcn-card bcn-insight" id="insight">
+    <p class="bcn-lede" id="lede">Across <b data-draw="lede-n" data-source="kpis" data-field="listings" data-row="0">—</b> listings in view, <b data-draw="lede-top" data-source="kpis" data-field="top_nb" data-row="0">—</b> holds the most, guests rate <b data-draw="lede-best" data-source="kpis" data-field="best_rated_nb" data-row="0">—</b> highest, and <b data-draw="lede-value" data-source="kpis" data-field="best_value_nb" data-row="0">—</b> is the cheapest place to stay per guest. <b data-draw="lede-comm" data-source="kpis" data-field="commercial_share" data-row="0">—</b> of them belong to hosts running six or more listings.</p>
+    <p class="bcn-lede" id="lede-empty" hidden>No listings match these filters. Widen the price range or clear a filter below.</p>
+    <div class="bcn-active-row" id="active-filters">
+      <div class="bcn-active" data-draw="chips"></div>
+      <button type="button" class="bcn-clear" id="bcn-clear" hidden>Clear all</button>
+      <span class="bcn-hint" id="bcn-hint">Showing the whole city. Click any district, bar, bubble or cell to filter, or drag across the price chart.</span>
+    </div>
+  </div>
+
+  <div class="bcn-main">
+    <div class="bcn-kpis" id="kpis">
+      <div class="bcn-card bcn-kpi" id="kpi-listings"><h3>Total listings</h3><div class="bcn-big dash-skeleton" data-draw="k-listings" data-source="kpis" data-field="listings" data-row="0">—</div><small class="bcn-delta"><b data-draw="d-share" data-source="kpis" data-field="share_of_city" data-row="0">—</b> of the city</small></div>
+      <div class="bcn-card bcn-kpi" id="kpi-price"><h3>Median price / night</h3><div class="bcn-big dash-skeleton" data-draw="k-price" data-source="kpis" data-field="median_price" data-row="0">—</div><small class="bcn-delta"><b data-draw="d-price" data-source="kpis" data-field="price_diff" data-row="0">—</b> vs city median</small></div>
+      <div class="bcn-card bcn-kpi" id="kpi-rating"><h3>Average guest rating</h3><div class="bcn-big dash-skeleton" data-draw="k-rating" data-source="kpis" data-field="avg_rating" data-row="0">—</div><small class="bcn-delta"><b data-draw="d-rating" data-source="kpis" data-field="rating_diff" data-row="0">—</b> vs city · 3+ reviews</small></div>
+      <div class="bcn-card bcn-kpi" id="kpi-top"><h3>Most listings</h3><div class="bcn-big dash-skeleton" data-draw="k-top" data-source="kpis" data-field="top_nb" data-row="0">—</div><small><b data-draw="k-top-n" data-source="kpis" data-field="top_nb_listings" data-row="0">—</b> listings</small></div>
+      <div class="bcn-card bcn-kpi" id="kpi-best"><h3>Best rated</h3><div class="bcn-big dash-skeleton" data-draw="k-best" data-source="kpis" data-field="best_rated_nb" data-row="0">—</div><small>rated <b data-draw="k-best-r" data-source="kpis" data-field="best_rated_score" data-row="0">—</b> · areas with 50+ rated listings</small></div>
+      <div class="bcn-card bcn-kpi" id="kpi-value"><h3>Best value per guest</h3><div class="bcn-big dash-skeleton" data-draw="k-value" data-source="kpis" data-field="best_value_nb" data-row="0">—</div><small><b data-draw="k-value-p" data-source="kpis" data-field="best_value_ppg" data-row="0">—</b> per guest per night</small></div>
+    </div>
+
+    <div class="bcn-grid">
+      <section class="bcn-card bcn-panel" id="map-price">
+        <h2>Median nightly price by neighbourhood <span>click to filter</span></h2>
+        <div class="bcn-chart" data-draw="choro" data-source="by_nb districts"></div>
+        <div class="bcn-legend"><span><i style="background:#22b3a6"></i>under 60</span><span><i style="background:#ffc845"></i>60–69</span><span><i style="background:#ff7f50"></i>70–79</span><span><i style="background:#d6336c"></i>80–89</span><span><i style="background:#26236e"></i>90 and up</span></div>
+      </section>
+
+      <section class="bcn-card bcn-panel" id="room-mix">
+        <h2>Listings by neighbourhood and room type <span>click to filter</span></h2>
+        <div class="bcn-chart" data-draw="stack" data-source="by_nb"></div>
+        <div class="bcn-legend" role="group" aria-label="Show one room type"><button type="button" class="bcn-rtbtn" data-rt="Entire home/apt"><i style="background:#26236e"></i>Entire home/apt</button><button type="button" class="bcn-rtbtn" data-rt="Private room"><i style="background:#ff7f50"></i>Private room</button><button type="button" class="bcn-rtbtn" data-rt="Shared room"><i style="background:#22b3a6"></i>Shared room</button></div>
+      </section>
+
+      <section class="bcn-card bcn-panel" id="map-dots">
+        <h2>Where the listings are, coloured by nightly price <span>point at a dot</span></h2>
+        <div class="bcn-chart" data-draw="dots" data-source="listings districts"></div>
+        <div class="bcn-legend"><span><i style="background:#3d6ff2"></i>under 50</span><span><i style="background:#22b3a6"></i>50–99</span><span><i style="background:#ffc845"></i>100–149</span><span><i style="background:#ff7f50"></i>150–249</span><span><i style="background:#26236e"></i>250 and up</span></div>
+      </section>
+
+      <section class="bcn-card bcn-panel" id="price-dist">
+        <h2>How nightly prices are spread <span>drag to pick a range</span></h2>
+        <div class="bcn-chart" data-draw="dist" data-source="price_dist kpis"></div>
+        <p class="bcn-note">Listings per 10-unit price band under every filter except price; the shaded part is your price range. Prices above 400 share the last band.</p>
+      </section>
+    </div>
+  </div>
+
+  <div class="bcn-extra">
+    <section class="bcn-card bcn-panel" id="value-matrix">
+      <h2>Value matrix: price per guest against rating</h2>
+      <div class="bcn-chart tall" data-draw="matrix" data-source="by_nb"></div>
+      <p class="bcn-note">Bubble size is the number of listings. Dashed lines mark the average neighbourhood. Click a bubble to filter.</p>
+    </section>
+    <section class="bcn-card bcn-panel" id="segment-heat">
+      <h2>What each segment pays per guest</h2>
+      <div class="bcn-chart tall" data-draw="heat" data-source="seg_nb"></div>
+      <p class="bcn-note">Median price per guest per night. Couples pay for privacy; groups split the bill. Click a cell to see that segment in that area.</p>
+    </section>
+    <section class="bcn-card bcn-panel" id="host-quality">
+      <h2>Do professional hosts rate lower?</h2>
+      <div class="bcn-chart tall" data-draw="hosts" data-source="host_q"></div>
+      <p class="bcn-note">Average rating by how many Barcelona listings the host runs. The axis starts near 4.3 to show the gap. Click a host type to filter.</p>
+    </section>
+  </div>
+
+  <details class="bcn-card bcn-about" id="about">
+    <summary>About the data and how each figure is worked out</summary>
+    <dl>
+      <dt>Source</dt><dd>Inside Airbnb survey of Barcelona, 23–28 July 2017: 18,838 listings after cleaning neighbourhood names.</dd>
+      <dt>Price</dt><dd>The advertised price for one night. The price filter keeps listings whose price is inside the range; the top end of 400 also keeps anything dearer.</dd>
+      <dt>Price per guest</dt><dd>Nightly price divided by the number of guests the listing takes.</dd>
+      <dt>Rating</dt><dd>Average guest rating out of 5, counting only listings with three or more reviews.</dd>
+      <dt>Best rated</dt><dd>The neighbourhood with the highest average rating among those with at least 50 rated listings in view.</dd>
+      <dt>Best value per guest</dt><dd>The neighbourhood with the lowest median price per guest among those with at least 50 listings in view.</dd>
+      <dt>Traveller segment</dt><dd>Solo: a private or shared room for 1–2 guests. Couples: an entire home for 2. Groups: an entire home for 4 or more. Other: everything else.</dd>
+      <dt>Commercial host</dt><dd>A host running six or more listings in Barcelona.</dd>
+      <dt>City comparison</dt><dd>The small figures under each card compare the current view with all 18,838 listings.</dd>
+    </dl>
+  </details>
+</div>
+
+<script>
+  // ---------- shared helpers ----------
+  window.BCN = (() => {
+    const SEGS = ['Solo Travellers', 'Couples / Honeymoon', 'Groups / Family / Friends', 'Other'];
+    const B = {
+      SEGS,
+      HOSTS: ['Single-listing host', '2–5 listings', '6+ listings (commercial)'],
+      SEG_SHORT: {'Solo Travellers': 'Solo', 'Couples / Honeymoon': 'Couples', 'Groups / Family / Friends': 'Groups', 'Other': 'Other'},
+      fmt: d3.format(','),
+      D: 420,
+      // keep a row if it passes every filter except the ones named in skip
+      keep: (r, p, skip = []) => {
+        const on = (k) => !skip.includes(k);
+        const segs = p.segs ?? SEGS;
+        const lo = Number(p.pmin ?? 0), hi = Number(p.pmax ?? 400);
+        return (!on('price') || (r.price >= lo && (hi >= 400 || r.price <= hi)))
+          && (!on('nb') || !p.nb || r.neighbourhood === p.nb)
+          && (!on('rt') || !p.rt || r.room_type === p.rt)
+          && (!on('segs') || segs.includes(r.segment))
+          && (!on('host') || !p.host || r.host_type === p.host);
+      },
+      rows: (listings, p, skip) => listings.filter((r) => B.keep(r, p, skip)),
+      priceColor: (v) => v == null ? '#dddcea' : v < 60 ? '#22b3a6' : v < 70 ? '#ffc845' : v < 80 ? '#ff7f50' : v < 90 ? '#d6336c' : '#26236e',
+      dotColor: (v) => v < 50 ? '#3d6ff2' : v < 100 ? '#22b3a6' : v < 150 ? '#ffc845' : v < 250 ? '#ff7f50' : '#26236e',
+      motion: () => window.matchMedia('(prefers-reduced-motion: no-preference)').matches,
+      tr: (sel, d) => B.motion() ? sel.transition().duration(d ?? B.D).ease(d3.easeCubicOut) : sel,
+      // throttle filter writes to one per frame so dragging stays smooth
+      _pend: null, _raf: 0,
+      set: (o) => {
+        B._pend = Object.assign(B._pend || {}, o);
+        if (B._raf) return;
+        const flush = () => { if (!B._raf) return; cancelAnimationFrame(B._raf); clearTimeout(B._to); B._raf = 0; const v = B._pend; B._pend = null; if (v) dash.setParams(v); };
+        B._raf = requestAnimationFrame(flush);
+        B._to = setTimeout(flush, 50);
+      },
+      toggle: (o) => {
+        const p = dash.params();
+        const same = Object.entries(o).every(([k, v]) => JSON.stringify(p[k] ?? '') === JSON.stringify(v));
+        const clear = {nb: '', rt: '', host: '', segs: SEGS};
+        dash.setParams(same ? Object.fromEntries(Object.keys(o).map((k) => [k, clear[k]])) : o);
+      },
+      // count a number up or down to its new value
+      tween: (el, to, fmt) => {
+        if (to == null || !isFinite(to)) { cancelAnimationFrame(el.__bcnRaf); clearTimeout(el.__bcnEnd); el.textContent = '—'; el.__bcnCur = null; el.__bcnTo = null; return; }
+        if (el.__bcnTo === to && el.__bcnCur != null) return;
+        el.__bcnTo = to;
+        const from = el.__bcnCur;
+        cancelAnimationFrame(el.__bcnRaf);
+        clearTimeout(el.__bcnEnd);
+        if (from == null || !B.motion() || from === to || document.hidden) { el.__bcnCur = to; el.textContent = fmt(to); return; }
+        const t0 = performance.now();
+        const step = (now) => {
+          const k = Math.min(1, (now - t0) / B.D), e = 1 - Math.pow(1 - k, 3);
+          el.__bcnCur = from + (to - from) * e;
+          el.textContent = fmt(k < 1 ? el.__bcnCur : to);
+          if (k < 1) el.__bcnRaf = requestAnimationFrame(step); else el.__bcnCur = to;
+        };
+        el.__bcnRaf = requestAnimationFrame(step);
+        // a paused frame clock must never leave an old number on screen
+        el.__bcnEnd = setTimeout(() => { cancelAnimationFrame(el.__bcnRaf); el.__bcnCur = to; el.textContent = fmt(to); }, B.D + 80);
+      },
+      word: (el, text) => {
+        const before = el.textContent;
+        if (before === text) return;
+        el.textContent = text;
+        el.classList.remove('bcn-pop');
+        if (before && before !== '—' && !document.hidden) { void el.offsetWidth; el.classList.add('bcn-pop'); }
+      },
+      tip: (el) => {
+        const t = document.createElement('div');
+        t.className = 'bcn-tip';
+        t.hidden = true;
+        el.appendChild(t);
+        return {
+          show(event, lines, note) {
+            t.replaceChildren();
+            lines.forEach(([k, v]) => { const line = document.createElement('div'); if (v === undefined) { const b = document.createElement('b'); b.textContent = k; line.appendChild(b); } else { const s = document.createElement('span'); s.textContent = k + ' '; line.append(s, v); } t.appendChild(line); });
+            if (note) { const em = document.createElement('em'); em.textContent = note; t.appendChild(em); }
+            t.hidden = false;
+            const box = el.getBoundingClientRect();
+            let x = event.clientX - box.left + 12, y = event.clientY - box.top + 12;
+            if (x + t.offsetWidth > box.width) x = event.clientX - box.left - t.offsetWidth - 12;
+            if (y + t.offsetHeight > box.height) y = event.clientY - box.top - t.offsetHeight - 12;
+            t.style.left = Math.max(0, x) + 'px';
+            t.style.top = Math.max(0, y) + 'px';
+          },
+          hide() { t.hidden = true; }
+        };
+      },
+      // a message box kept inside a chart for errors and empty views
+      msg: (el) => { const d = document.createElement('div'); d.className = 'bcn-fail'; d.hidden = true; el.appendChild(d); return d; },
+      ready: (el, ids, m) => {
+        for (const id of ids) {
+          const s = dash.data(id).status;
+          if (s === 'error') { m.svg.style('display', 'none'); m.msg.className = 'bcn-fail'; m.msg.textContent = 'This chart could not load its data.'; m.msg.hidden = false; el.classList.remove('dash-skeleton'); return false; }
+          if (s !== 'ok') { m.svg.style('display', 'none'); m.msg.hidden = true; el.classList.add('dash-skeleton'); return false; }
+        }
+        el.classList.remove('dash-skeleton');
+        m.msg.hidden = true;
+        m.svg.style('display', null);
+        return true;
+      },
+      empty: (m, text) => { m.svg.style('display', 'none'); m.msg.className = 'bcn-fail is-empty'; m.msg.textContent = text; m.msg.hidden = false; }
+    };
+    return B;
+  })();
+</script>
+
+<script>
+  // ---------- calculations: each chart skips its own filter so it can show context ----------
+  dash.calc('kpis', {
+    inputs: ['listings'],
+    title: 'Headline figures for the filtered view',
+    description: 'Counts, medians and leaders after every filter, compared with the whole city.',
+    fn: (listings) => {
+      const p = dash.params();
+      const rows = window.BCN.rows(listings, p);
+      const cityMedian = d3.median(listings, (r) => r.price);
+      const cityRating = d3.mean(listings, (r) => r.rating ?? undefined);
+      if (!rows.length) return [{listings: 0, share_of_city: 0, median_price: null, price_diff: null, avg_rating: null, rating_diff: null, commercial_share: null, top_nb: 'n/a', top_nb_listings: 0, best_rated_nb: 'n/a', best_rated_score: null, best_value_nb: 'n/a', best_value_ppg: null, city_median_price: cityMedian}];
+      const g = d3.rollups(rows, (v) => ({
+        n: v.length,
+        rated: v.filter((r) => r.rating != null).length,
+        rating: d3.mean(v, (r) => r.rating ?? undefined),
+        ppg: d3.median(v, (r) => r.price_per_guest)
+      }), (r) => r.neighbourhood);
+      const top = d3.greatest(g, (d) => d[1].n);
+      const bigRated = g.filter((d) => d[1].rated >= 50);
+      const best = d3.greatest(bigRated.length ? bigRated : g, (d) => d[1].rating ?? -1);
+      const big = g.filter((d) => d[1].n >= 50);
+      const value = d3.least(big.length ? big : g, (d) => d[1].ppg);
+      const median = d3.median(rows, (r) => r.price);
+      const rating = d3.mean(rows, (r) => r.rating ?? undefined);
+      return [{
+        listings: rows.length,
+        share_of_city: rows.length / listings.length,
+        median_price: median,
+        price_diff: Math.round(median - cityMedian),
+        avg_rating: rating ?? null,
+        rating_diff: rating == null ? null : Math.round((rating - cityRating) * 100) / 100,
+        commercial_share: rows.filter((r) => r.host_type.startsWith('6+')).length / rows.length,
+        top_nb: top[0],
+        top_nb_listings: top[1].n,
+        best_rated_nb: best[0],
+        best_rated_score: best[1].rating == null ? null : Math.round(best[1].rating * 100) / 100,
+        best_value_nb: value[0],
+        best_value_ppg: Math.round(value[1].ppg * 10) / 10,
+        city_median_price: cityMedian
+      }];
+    }
+  });
+
+  dash.calc('by_nb', {
+    inputs: ['listings'],
+    title: 'Neighbourhood summary',
+    description: 'Per neighbourhood under every filter except the neighbourhood: listings, median price, rating, price per guest and room-type counts.',
+    fn: (listings) => {
+      const rows = window.BCN.rows(listings, dash.params(), ['nb']);
+      return d3.rollups(rows, (v) => ({
+        listings: v.length,
+        median_price: d3.median(v, (r) => r.price),
+        avg_rating: d3.mean(v, (r) => r.rating ?? undefined) ?? null,
+        median_price_per_guest: d3.median(v, (r) => r.price_per_guest),
+        entire_home: v.filter((r) => r.room_type === 'Entire home/apt').length,
+        private_room: v.filter((r) => r.room_type === 'Private room').length,
+        shared_room: v.filter((r) => r.room_type === 'Shared room').length
+      }), (r) => r.neighbourhood)
+        .map(([neighbourhood, s]) => ({neighbourhood, ...s}))
+        .sort((a, b) => b.listings - a.listings);
+    }
+  });
+
+  dash.calc('price_dist', {
+    inputs: ['listings'],
+    title: 'Listings per price band',
+    description: 'Listings under every filter except price, counted in 10-unit nightly price bands; 400 and above share the last band.',
+    fn: (listings) => {
+      const rows = window.BCN.rows(listings, dash.params(), ['price']);
+      const out = d3.range(0, 410, 10).map((b) => ({price_from: b, listings: 0}));
+      rows.forEach((r) => { out[Math.min(40, Math.floor(r.price / 10))].listings += 1; });
+      return out;
+    }
+  });
+
+  dash.calc('seg_nb', {
+    inputs: ['listings'],
+    title: 'Median price per guest by segment and neighbourhood',
+    description: 'The three named segments, under every filter except neighbourhood and segment: median nightly price divided by guests.',
+    fn: (listings) => {
+      const rows = window.BCN.rows(listings, dash.params(), ['nb', 'segs']).filter((r) => r.segment !== 'Other');
+      return d3.flatRollup(rows, (v) => ({median_price_per_guest: d3.median(v, (r) => r.price_per_guest), listings: v.length}),
+        (r) => r.neighbourhood, (r) => r.segment)
+        .map(([neighbourhood, segment, s]) => ({key: neighbourhood + ' | ' + segment, neighbourhood, segment, ...s}));
+    }
+  });
+
+  dash.calc('host_q', {
+    inputs: ['listings'],
+    title: 'Rating by host size',
+    description: 'Listings under every filter except host type, grouped by how many Barcelona listings their host runs.',
+    fn: (listings) => {
+      const rows = window.BCN.rows(listings, dash.params(), ['host']);
+      return window.BCN.HOSTS.map((h) => {
+        const v = rows.filter((r) => r.host_type === h);
+        return {host_type: h, listings: v.length, avg_rating: d3.mean(v, (r) => r.rating ?? undefined) ?? null, median_price: d3.median(v, (r) => r.price) ?? null};
+      });
+    }
+  });
+</script>
+
+<script>
+  // ---------- controls: listen, and keep them in step with the filters ----------
+  const C = window.BCN;
+  const fill = (lo, hi) => document.querySelectorAll('#bcn-fill').forEach((f) => {
+    f.style.left = `calc(9px + (100% - 18px) * ${lo / 400})`;
+    f.style.right = `calc(9px + (100% - 18px) * ${1 - hi / 400})`;
+  });
+  document.querySelectorAll('#bcn-pmin, #bcn-pmax').forEach((inp) => {
+    inp.addEventListener('input', () => {
+      const a = document.querySelector('#bcn-pmin'), b = document.querySelector('#bcn-pmax');
+      if (!a || !b) return;
+      let lo = Number(a.value), hi = Number(b.value);
+      if (lo > hi - 5) { if (inp === a) { lo = Math.max(0, hi - 5); a.value = String(lo); } else { hi = Math.min(400, lo + 5); b.value = String(hi); } }
+      fill(lo, hi);
+      C.set({pmin: lo, pmax: hi});
+    });
+  });
+  document.querySelectorAll('.bcn-pill').forEach((btn) => btn.addEventListener('click', () => {
+    dash.setParams({pmin: Number(btn.dataset.lo), pmax: Number(btn.dataset.hi)});
+  }));
+  document.querySelectorAll('#bcn-nb').forEach((s) => s.addEventListener('change', () => dash.setParams({nb: s.value})));
+  document.querySelectorAll('#bcn-rt').forEach((s) => s.addEventListener('change', () => dash.setParams({rt: s.value})));
+  document.querySelectorAll('.bcn-rtbtn').forEach((btn) => btn.addEventListener('click', () => C.toggle({rt: btn.dataset.rt})));
+  document.querySelectorAll('.bcn-segbox').forEach((c) => c.addEventListener('change', () => {
+    const segs = [...document.querySelectorAll('.bcn-segbox')].filter((x) => x.checked).map((x) => x.value);
+    dash.setParams({segs});
+  }));
+  document.querySelectorAll('#bcn-reset, #bcn-clear').forEach((b) => b.addEventListener('click', () => dash.resetParams()));
+
+  dash.onData(() => {
+    const p = dash.params();
+    const lo = Number(p.pmin ?? 0), hi = Number(p.pmax ?? 400);
+    const set = (sel, v) => document.querySelectorAll(sel).forEach((el) => { if (document.activeElement !== el) el.value = v; });
+    set('#bcn-pmin', String(lo));
+    set('#bcn-pmax', String(hi));
+    fill(lo, hi);
+    set('#bcn-nb', p.nb ?? '');
+    set('#bcn-rt', p.rt ?? '');
+    const segs = p.segs ?? C.SEGS;
+    document.querySelectorAll('.bcn-segbox').forEach((c) => { c.checked = segs.includes(c.value); c.closest('.bcn-seg')?.classList.toggle('is-off', !c.checked); });
+    document.querySelectorAll('.bcn-pill').forEach((b) => {
+      const on = Number(b.dataset.lo) === lo && Number(b.dataset.hi) === hi;
+      b.classList.toggle('is-on', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    document.querySelectorAll('.bcn-rtbtn').forEach((b) => {
+      b.classList.toggle('is-on', p.rt === b.dataset.rt);
+      b.classList.toggle('is-dim', !!p.rt && p.rt !== b.dataset.rt);
+      b.setAttribute('aria-pressed', p.rt === b.dataset.rt ? 'true' : 'false');
+    });
+    const active = lo > 0 || hi < 400 || !!p.nb || !!p.rt || !!p.host || segs.length !== C.SEGS.length;
+    document.querySelectorAll('#bcn-clear').forEach((b) => { b.hidden = !active; });
+    document.querySelectorAll('#bcn-hint').forEach((s) => { s.hidden = active; });
+  });
+
+  dash.draw('pmin-read', (el) => { el.textContent = String(dash.params().pmin ?? 0); });
+  dash.draw('pmax-read', (el) => { const v = Number(dash.params().pmax ?? 400); el.textContent = v >= 400 ? '400+' : String(v); });
+
+  // chips for every active filter, each one clears itself
+  dash.draw('chips', (el) => {
+    const p = dash.params();
+    const lo = Number(p.pmin ?? 0), hi = Number(p.pmax ?? 400);
+    const segs = p.segs ?? C.SEGS;
+    const chips = [];
+    if (lo > 0 || hi < 400) chips.push([`Price ${lo}–${hi >= 400 ? '400+' : hi}`, {pmin: 0, pmax: 400}]);
+    if (p.nb) chips.push([p.nb, {nb: ''}]);
+    if (p.rt) chips.push([p.rt, {rt: ''}]);
+    if (segs.length !== C.SEGS.length) chips.push([segs.length ? segs.map((s) => C.SEG_SHORT[s]).join(' + ') : 'No segments', {segs: C.SEGS}]);
+    if (p.host) chips.push([p.host, {host: ''}]);
+    el.replaceChildren(...chips.map(([label, clear]) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'bcn-chip';
+      b.setAttribute('aria-label', 'Remove filter ' + label);
+      const i = document.createElement('i');
+      i.textContent = '×';
+      b.append(label, i);
+      b.addEventListener('click', () => dash.setParams(clear));
+      return b;
+    }));
+  });
+</script>
+
+<script>
+  // ---------- headline text and KPI cards ----------
+  const K = window.BCN;
+  const kpiRow = () => { const k = dash.data('kpis'); return k.status === 'ok' && k.data && k.data.length ? k.data[0] : null; };
+  const numDraw = (name, field, fmt, cls) => dash.draw(name, (el) => {
+    const r = kpiRow();
+    if (!r) { el.textContent = '—'; el.classList.toggle('dash-skeleton', dash.data('kpis').status === 'loading'); return; }
+    el.classList.remove('dash-skeleton');
+    if (cls) { ['is-good', 'is-bad', 'is-warn', 'is-flat'].forEach((c) => el.classList.remove(c)); if (r[field] != null) el.classList.add(cls(r[field])); }
+    K.tween(el, r[field], fmt);
+  });
+  const wordDraw = (name, field) => dash.draw(name, (el) => {
+    const r = kpiRow();
+    if (!r) { el.textContent = '—'; el.classList.toggle('dash-skeleton', dash.data('kpis').status === 'loading'); return; }
+    el.classList.remove('dash-skeleton');
+    K.word(el, String(r[field] ?? '—'));
+  });
+  const signed = (digits) => (v) => { const s = d3.format(`,.${digits}f`)(Math.abs(v)); return Number(s.replace(/,/g, '')) === 0 ? '±0' : (v > 0 ? '+' : '−') + s; };
+
+  numDraw('k-listings', 'listings', (v) => K.fmt(Math.round(v)));
+  numDraw('k-price', 'median_price', (v) => d3.format(',.0f')(v));
+  numDraw('k-rating', 'avg_rating', (v) => d3.format('.2f')(v) + ' ★');
+  numDraw('d-share', 'share_of_city', (v) => d3.format('.0%')(v));
+  numDraw('d-price', 'price_diff', signed(0), (v) => v > 0 ? 'is-warn' : v < 0 ? 'is-good' : 'is-flat');
+  numDraw('d-rating', 'rating_diff', signed(2), (v) => v > 0 ? 'is-good' : v < 0 ? 'is-bad' : 'is-flat');
+  numDraw('k-top-n', 'top_nb_listings', (v) => K.fmt(Math.round(v)));
+  numDraw('k-best-r', 'best_rated_score', (v) => d3.format('.2f')(v));
+  numDraw('k-value-p', 'best_value_ppg', (v) => d3.format(',.1f')(v));
+  numDraw('lede-n', 'listings', (v) => K.fmt(Math.round(v)));
+  numDraw('lede-comm', 'commercial_share', (v) => d3.format('.0%')(v));
+  wordDraw('k-top', 'top_nb');
+  wordDraw('k-best', 'best_rated_nb');
+  wordDraw('k-value', 'best_value_nb');
+  wordDraw('lede-top', 'top_nb');
+  wordDraw('lede-best', 'best_rated_nb');
+  wordDraw('lede-value', 'best_value_nb');
+
+  // the empty view swaps the whole sentence
+  dash.onData(() => {
+    const r = kpiRow();
+    const none = !!r && r.listings === 0;
+    document.querySelectorAll('#lede').forEach((p) => { p.hidden = none; });
+    document.querySelectorAll('#lede-empty').forEach((p) => { p.hidden = !none; });
+  });
+</script>
+
+<script>
+  // ---------- choropleth of median price ----------
+  dash.draw('choro', {
+    mount(el) {
+      const svg = d3.select(el).append('svg').attr('role', 'img').attr('aria-label', 'Map of Barcelona districts shaded by median nightly price; click a district to filter');
+      return {svg, gP: svg.append('g'), gL: svg.append('g'), tip: window.BCN.tip(el), msg: window.BCN.msg(el)};
+    },
+    update(el, m) {
+      const B = window.BCN;
+      if (!B.ready(el, ['by_nb', 'districts'], m)) return;
+      const geo = dash.data('districts').data;
+      const byNb = new Map(dash.data('by_nb').data.map((d) => [d.neighbourhood, d]));
+      const sel = dash.params().nb;
+      const w = Math.max(200, el.clientWidth - 16), h = Math.max(280, Math.min(380, w * 0.72));
+      m.svg.attr('viewBox', `0 0 ${w} ${h}`).attr('height', h);
+      const path = d3.geoPath(d3.geoMercator().fitExtent([[6, 6], [w - 6, h - 6]], geo));
+      const paths = m.gP.selectAll('path').data(geo.features, (f) => f.properties.name)
+        .join((e) => e.append('path').attr('opacity', 1).attr('fill', (f) => B.priceColor(byNb.get(f.properties.name)?.median_price)))
+        .attr('class', 'bcn-hit').attr('d', path)
+        .attr('stroke', (f) => f.properties.name === sel ? 'var(--color-fg)' : 'var(--color-panel)')
+        .attr('stroke-width', (f) => f.properties.name === sel ? 2.6 : 1.2)
+        .on('mousemove', (event, f) => {
+          const d = byNb.get(f.properties.name);
+          m.tip.show(event, [[f.properties.name], ['Median price', d ? B.fmt(d.median_price) : 'no listings'], ['Listings', d ? B.fmt(d.listings) : '0'], ['Avg rating', d && d.avg_rating ? d3.format('.2f')(d.avg_rating) : 'n/a']], sel === f.properties.name ? 'Click to show every district' : 'Click to filter the page');
+        })
+        .on('mouseleave', () => m.tip.hide())
+        .on('click', (event, f) => B.toggle({nb: f.properties.name}));
+      paths.filter((f) => f.properties.name === sel).raise();
+      B.tr(paths).attr('fill', (f) => B.priceColor(byNb.get(f.properties.name)?.median_price))
+        .attr('opacity', (f) => sel && f.properties.name !== sel ? 0.38 : 1);
+      m.gL.selectAll('text').data(geo.features.filter((f) => byNb.has(f.properties.name)), (f) => f.properties.name)
+        .join('text').attr('class', 'bcn-lab-strong').attr('text-anchor', 'middle').attr('dy', '0.35em')
+        .attr('transform', (f) => `translate(${path.centroid(f)})`)
+        .attr('opacity', (f) => sel && f.properties.name !== sel ? 0.55 : 1)
+        .text((f) => d3.format(',.0f')(byNb.get(f.properties.name).median_price));
+    }
+  });
+
+  // ---------- stacked bars by neighbourhood ----------
+  dash.draw('stack', {
+    mount(el) {
+      const svg = d3.select(el).append('svg').attr('role', 'img').attr('aria-label', 'Stacked bars of listings per neighbourhood split by room type; click a bar to filter');
+      return {svg, gGrid: svg.append('g').attr('class', 'grid'), gY: svg.append('g'), gBars: svg.append('g'), gX: svg.append('g'), tip: window.BCN.tip(el), msg: window.BCN.msg(el)};
+    },
+    update(el, m) {
+      const B = window.BCN;
+      if (!B.ready(el, ['by_nb'], m)) return;
+      const data = dash.data('by_nb').data;
+      if (!data.length) { B.empty(m, 'No listings match these filters.'); return; }
+      const p = dash.params();
+      const w = Math.max(220, el.clientWidth - 16), h = 300;
+      m.svg.attr('viewBox', `0 0 ${w} ${h}`).attr('height', h);
+      const short = (s) => s.replace('Sarrià-Sant Gervasi', 'Sarrià-S.G.').replace('Horta-Guinardó', 'Horta-Guin.').replace('Sants-Montjuïc', 'Sants-Montj.');
+      const keys = ['entire_home', 'private_room', 'shared_room'];
+      const colors = {entire_home: '#26236e', private_room: '#ff7f50', shared_room: '#22b3a6'};
+      const names = {entire_home: 'Entire home/apt', private_room: 'Private room', shared_room: 'Shared room'};
+      const mg = {top: 10, right: 8, bottom: 62, left: 44};
+      const x = d3.scaleBand().domain(data.map((d) => d.neighbourhood)).range([mg.left, w - mg.right]).padding(0.22);
+      const y = d3.scaleLinear().domain([0, d3.max(data, (d) => d.listings) || 1]).nice().range([h - mg.bottom, mg.top]);
+      m.gGrid.attr('transform', `translate(${mg.left},0)`);
+      B.tr(m.gGrid).call(d3.axisLeft(y).ticks(5).tickSize(-(w - mg.left - mg.right)).tickFormat(''));
+      m.gY.attr('transform', `translate(${mg.left},0)`);
+      B.tr(m.gY).call(d3.axisLeft(y).ticks(5).tickFormat(d3.format('~s')));
+      m.gY.select('.domain').remove();
+      const series = d3.stack().keys(keys)(data);
+      const rects = m.gBars.selectAll('g').data(series, (s) => s.key).join('g').attr('fill', (s) => colors[s.key])
+        .selectAll('rect').data((s) => s.map((d) => ({nb: d.data.neighbourhood, key: s.key, y0: d[0], y1: d[1], row: d.data})), (d) => d.nb)
+        .join((e) => e.append('rect').attr('opacity', 1).attr('x', (d) => x(d.nb)).attr('width', x.bandwidth()).attr('y', y(0)).attr('height', 0))
+        .attr('class', 'bcn-hit')
+        .on('mousemove', (event, d) => m.tip.show(event, [[d.nb], [names[d.key], B.fmt(d.row[d.key])], ['All room types', B.fmt(d.row.listings)]], 'Click to filter to this area and room type'))
+        .on('mouseleave', () => m.tip.hide())
+        .on('click', (event, d) => B.toggle({nb: d.nb, rt: names[d.key]}));
+      B.tr(rects).attr('x', (d) => x(d.nb)).attr('width', x.bandwidth())
+        .attr('y', (d) => y(d.y1)).attr('height', (d) => Math.max(0, y(d.y0) - y(d.y1)))
+        .attr('opacity', (d) => p.nb && d.nb !== p.nb ? 0.32 : 1);
+      m.gX.attr('transform', `translate(0,${h - mg.bottom})`).call(d3.axisBottom(x).tickFormat(short).tickSizeOuter(0))
+        .selectAll('text').attr('text-anchor', 'end').attr('transform', 'rotate(-38)').attr('dx', '-0.4em').attr('dy', '0.5em')
+        .attr('font-weight', (d) => d === p.nb ? 700 : null);
+    }
+  });
+
+  // ---------- dot map of every listing ----------
+  dash.draw('dots', (el) => {
+    const B = window.BCN;
+    const st = ['listings', 'districts'].map((id) => dash.data(id).status);
+    if (st.includes('error')) { el.replaceChildren(); const d = document.createElement('div'); d.className = 'bcn-fail'; d.textContent = 'This chart could not load its data.'; el.appendChild(d); el.classList.remove('dash-skeleton'); return; }
+    if (st.some((s) => s !== 'ok')) { el.replaceChildren(); el.classList.add('dash-skeleton'); return; }
+    el.classList.remove('dash-skeleton');
+    const geo = dash.data('districts').data;
+    const p = dash.params();
+    const rows = dash.data('listings').data.filter((r) => B.keep(r, p));
+    el.replaceChildren();
+    const w = Math.max(200, el.clientWidth - 16), h = Math.max(280, Math.min(380, w * 0.72));
+    const focus = p.nb ? geo.features.find((f) => f.properties.name === p.nb) : null;
+    const proj = d3.geoMercator().fitExtent([[10, 10], [w - 10, h - 10]], focus || geo);
+    const path = d3.geoPath(proj);
+    const dpr = window.devicePixelRatio || 1;
+    const svg = d3.select(el).append('svg').attr('viewBox', `0 0 ${w} ${h}`).attr('height', h).attr('role', 'img')
+      .attr('aria-label', `Dot map of the ${rows.length} listings in the current view, coloured by nightly price`);
+    svg.append('defs').append('clipPath').attr('id', 'bcn-dots-clip').append('rect').attr('width', w).attr('height', h);
+    svg.attr('clip-path', 'url(#bcn-dots-clip)');
+    svg.append('g').selectAll('path').data(geo.features).join('path').attr('d', path)
+      .attr('fill', 'color-mix(in srgb, var(--color-panel) 80%, #4b4fb8 20%)').attr('stroke', 'var(--color-panel)').attr('stroke-width', 1.2);
+    const canvas = document.createElement('canvas');
+    canvas.width = w * dpr; canvas.height = h * dpr;
+    canvas.style.width = w + 'px'; canvas.style.height = h + 'px';
+    canvas.style.left = '8px'; canvas.style.top = '6px';
+    el.appendChild(canvas);
+    const ctx = canvas.getContext('2d');
+    ctx.scale(dpr, dpr);
+    ctx.globalAlpha = 0.62;
+    const rad = focus ? 2.4 : rows.length > 6000 ? 1.15 : rows.length > 1500 ? 1.6 : 2.2;
+    const pts = rows.map((r) => { const [px, py] = proj([r.lon, r.lat]); return {px, py, r}; }).sort((a, b) => a.r.price - b.r.price);
+    for (const d of pts) { ctx.fillStyle = B.dotColor(d.r.price); ctx.beginPath(); ctx.arc(d.px, d.py, rad, 0, Math.PI * 2); ctx.fill(); }
+    const qt = d3.quadtree(pts, (d) => d.px, (d) => d.py);
+    const counts = d3.rollup(rows, (v) => v.length, (r) => r.neighbourhood);
+    const tip = B.tip(el);
+    const ring = svg.append('circle').attr('r', 6).attr('fill', 'none').attr('stroke', 'var(--color-fg)').attr('stroke-width', 1.6).attr('opacity', 0);
+    const hit = d3.select(el).append('svg').attr('viewBox', `0 0 ${w} ${h}`).attr('height', h)
+      .style('position', 'absolute').style('left', '8px').style('top', '6px').style('width', w + 'px').attr('aria-hidden', 'true');
+    hit.selectAll('path').data(geo.features).join('path').attr('d', path).attr('fill', 'transparent').attr('class', 'bcn-hit')
+      .attr('stroke', 'transparent').attr('stroke-width', 2)
+      .on('mousemove', function (event, f) {
+        const [mx, my] = d3.pointer(event, hit.node());
+        const near = qt.find(mx, my, 7);
+        hit.selectAll('path').attr('stroke', 'transparent');
+        if (near) {
+          ring.attr('cx', near.px).attr('cy', near.py).attr('opacity', 1);
+          const r = near.r;
+          tip.show(event, [[r.room_type + ' · ' + r.neighbourhood], ['Price', B.fmt(r.price) + ' per night'], ['Guests', String(r.guests)], ['Rating', r.rating == null ? 'fewer than 3 reviews' : d3.format('.1f')(r.rating) + ' from ' + r.reviews + ' reviews']]);
+        } else {
+          ring.attr('opacity', 0);
+          d3.select(this).attr('stroke', 'var(--color-fg)');
+          tip.show(event, [[f.properties.name], ['Listings shown', B.fmt(counts.get(f.properties.name) || 0)]], p.nb === f.properties.name ? 'Click to show every district' : 'Click to filter the page');
+        }
+      })
+      .on('mouseleave', function () { d3.select(this).attr('stroke', 'transparent'); ring.attr('opacity', 0); tip.hide(); })
+      .on('click', (event, f) => B.toggle({nb: f.properties.name}));
+  });
+
+  // ---------- price distribution with a brush for the range ----------
+  dash.draw('dist', {
+    mount(el) {
+      const B = window.BCN;
+      const svg = d3.select(el).append('svg').attr('role', 'img').attr('aria-label', 'Area chart of listings per nightly price band; drag across it to set the price range');
+      const uid = 'bcn-dist-' + Math.random().toString(36).slice(2, 8);
+      const clip = svg.append('defs').append('clipPath').attr('id', uid).append('rect');
+      const m = {svg, clip, uid, brushing: false, x: null};
+      m.gGrid = svg.append('g').attr('class', 'grid');
+      m.gY = svg.append('g');
+      m.gX = svg.append('g');
+      m.title = svg.append('text').attr('class', 'bcn-axis-title').attr('text-anchor', 'middle').text('Price per night');
+      m.base = svg.append('path').attr('fill', '#ffc845').attr('fill-opacity', 0.28);
+      m.hi = svg.append('path').attr('fill', '#ffc845').attr('fill-opacity', 0.85).attr('clip-path', `url(#${uid})`);
+      m.line = svg.append('path').attr('fill', 'none').attr('stroke', '#ff7f50').attr('stroke-width', 2);
+      m.dots = svg.append('g').attr('clip-path', `url(#${uid})`);
+      m.med = svg.append('line').attr('stroke', 'var(--cds-chart-reference)').attr('stroke-width', 1.5).attr('stroke-dasharray', '5 4');
+      m.medLab = svg.append('text').attr('class', 'bcn-lab-strong');
+      m.gBrush = svg.append('g');
+      m.tip = B.tip(el);
+      m.msg = B.msg(el);
+      m.brush = d3.brushX().on('start', (event) => { if (event.sourceEvent) m.brushing = true; }).on('brush end', (event) => {
+        if (!event.sourceEvent || !m.x) return;
+        m.brushing = event.type !== 'end';
+        if (!event.selection) { if (event.type === 'end') dash.setParams({pmin: 0, pmax: 400}); return; }
+        const [a, b] = event.selection.map(m.x.invert);
+        let lo = Math.max(0, Math.round(a / 5) * 5), hi = Math.round(b / 5) * 5;
+        if (hi >= 400) hi = 400;
+        if (hi < lo + 5) hi = Math.min(400, lo + 5);
+        B.set({pmin: lo, pmax: hi});
+      });
+      m.gBrush.on('mousemove.tip', (event) => {
+        if (!m.x || !m.data) return;
+        const [mx] = d3.pointer(event, svg.node());
+        const band = Math.max(0, Math.min(40, Math.floor(m.x.invert(mx) / 10)));
+        const d = m.data[band];
+        m.tip.show(event, [[d.price_from >= 400 ? '400 and up' : `${d.price_from}–${d.price_from + 9} per night`], ['Listings', B.fmt(d.listings)]], 'Drag to pick a price range');
+      }).on('mouseleave.tip', () => m.tip.hide());
+      return m;
+    },
+    update(el, m) {
+      const B = window.BCN;
+      if (!B.ready(el, ['price_dist', 'kpis'], m)) return;
+      const data = dash.data('price_dist').data;
+      m.data = data;
+      const med = dash.data('kpis').data[0]?.median_price;
+      const p = dash.params();
+      const lo = Number(p.pmin ?? 0), hi = Number(p.pmax ?? 400);
+      const w = Math.max(220, el.clientWidth - 16), h = 300;
+      const mg = {top: 18, right: 14, bottom: 38, left: 48};
+      m.svg.attr('viewBox', `0 0 ${w} ${h}`).attr('height', h);
+      const x = d3.scaleLinear().domain([0, 410]).range([mg.left, w - mg.right]);
+      const y = d3.scaleLinear().domain([0, d3.max(data, (d) => d.listings) || 1]).nice().range([h - mg.bottom, mg.top]);
+      m.x = x;
+      m.gGrid.attr('transform', `translate(${mg.left},0)`);
+      B.tr(m.gGrid).call(d3.axisLeft(y).ticks(5).tickSize(-(w - mg.left - mg.right)).tickFormat(''));
+      m.gY.attr('transform', `translate(${mg.left},0)`);
+      B.tr(m.gY).call(d3.axisLeft(y).ticks(5).tickFormat(d3.format('~s')));
+      m.gY.select('.domain').remove();
+      m.gX.attr('transform', `translate(0,${h - mg.bottom})`).call(d3.axisBottom(x).ticks(Math.max(3, Math.floor(w / 80))).tickFormat((v) => v >= 400 ? '400+' : v).tickSizeOuter(0));
+      m.title.attr('x', (mg.left + w - mg.right) / 2).attr('y', h - 4);
+      const pts = data.map((d) => ({x: d.price_from + 5, y: d.listings}));
+      const area = d3.area().x((d) => x(d.x)).y0(y(0)).y1((d) => y(d.y));
+      const line = d3.line().x((d) => x(d.x)).y((d) => y(d.y));
+      B.tr(m.base.datum(pts)).attr('d', area);
+      B.tr(m.hi.datum(pts)).attr('d', area);
+      B.tr(m.line.datum(pts)).attr('d', line);
+      const dots = m.dots.selectAll('circle').data(pts, (d) => d.x).join((e) => e.append('circle').attr('r', 2.6).attr('fill', '#d6336c').attr('cx', (d) => x(d.x)).attr('cy', y(0)));
+      B.tr(dots).attr('cx', (d) => x(d.x)).attr('cy', (d) => y(d.y));
+      const x0 = x(lo), x1 = x(hi >= 400 ? 410 : hi);
+      m.clip.attr('x', x0).attr('y', 0).attr('width', Math.max(0, x1 - x0)).attr('height', h);
+      if (med != null) {
+        m.med.attr('display', null).attr('y1', mg.top).attr('y2', h - mg.bottom);
+        B.tr(m.med, 260).attr('x1', x(med)).attr('x2', x(med));
+        m.medLab.attr('display', null).attr('y', mg.top - 4).attr('text-anchor', x(med) > w * 0.7 ? 'end' : 'start');
+        B.tr(m.medLab, 260).attr('x', x(med) + (x(med) > w * 0.7 ? -6 : 6));
+        m.medLab.text('Median in view: ' + d3.format(',.0f')(med));
+      } else { m.med.attr('display', 'none'); m.medLab.attr('display', 'none'); }
+      m.brush.extent([[mg.left, mg.top], [w - mg.right, h - mg.bottom]]);
+      m.gBrush.call(m.brush);
+      if (!m.brushing) m.gBrush.call(m.brush.move, lo <= 0 && hi >= 400 ? null : [x0, x1]);
+    }
+  });
+
+  // ---------- value matrix ----------
+  dash.draw('matrix', {
+    mount(el) {
+      const svg = d3.select(el).append('svg').attr('role', 'img').attr('aria-label', 'Bubble chart of neighbourhoods by median price per guest and average rating; click a bubble to filter');
+      const m = {svg, tip: window.BCN.tip(el), msg: window.BCN.msg(el)};
+      m.gX = svg.append('g'); m.gY = svg.append('g');
+      m.tx = svg.append('text').attr('class', 'bcn-axis-title').attr('text-anchor', 'middle').text('Median price per guest');
+      m.ty = svg.append('text').attr('class', 'bcn-axis-title').attr('text-anchor', 'middle').text('Average rating');
+      m.ref = svg.append('g').attr('stroke', 'var(--cds-chart-reference)').attr('stroke-dasharray', '4 4');
+      m.vx = m.ref.append('line'); m.vy = m.ref.append('line');
+      m.q1 = svg.append('text').attr('class', 'bcn-quad').text('Hidden gems: cheaper, rated higher');
+      m.q2 = svg.append('text').attr('class', 'bcn-quad').attr('text-anchor', 'end').text('Pricier, rated lower');
+      m.gB = svg.append('g');
+      return m;
+    },
+    update(el, m) {
+      const B = window.BCN;
+      if (!B.ready(el, ['by_nb'], m)) return;
+      const data = dash.data('by_nb').data.filter((d) => d.avg_rating != null);
+      if (!data.length) { B.empty(m, 'No rated listings in this view.'); return; }
+      const sel = dash.params().nb;
+      const w = Math.max(220, el.clientWidth - 16), h = 330;
+      const mg = {top: 22, right: 16, bottom: 40, left: 54};
+      m.svg.attr('viewBox', `0 0 ${w} ${h}`).attr('height', h);
+      const xe = d3.extent(data, (d) => d.median_price_per_guest), ye = d3.extent(data, (d) => d.avg_rating);
+      const padX = Math.max(2.5, (xe[1] - xe[0]) * 0.15), padY = Math.max(0.03, (ye[1] - ye[0]) * 0.18);
+      const x = d3.scaleLinear().domain([xe[0] - padX, xe[1] + padX]).range([mg.left, w - mg.right]);
+      const y = d3.scaleLinear().domain([ye[0] - padY, ye[1] + padY]).range([h - mg.bottom, mg.top]);
+      const r = d3.scaleSqrt().domain([0, d3.max(data, (d) => d.listings)]).range([0, Math.min(26, w / 18)]);
+      m.gX.attr('transform', `translate(0,${h - mg.bottom})`); B.tr(m.gX).call(d3.axisBottom(x).ticks(5).tickSizeOuter(0));
+      m.gY.attr('transform', `translate(${mg.left},0)`); B.tr(m.gY).call(d3.axisLeft(y).ticks(5).tickFormat(d3.format('.2f')));
+      m.tx.attr('x', (mg.left + w - mg.right) / 2).attr('y', h - 6);
+      m.ty.attr('transform', `translate(12,${(mg.top + h - mg.bottom) / 2}) rotate(-90)`);
+      const ax = d3.mean(data, (d) => d.median_price_per_guest), ay = d3.mean(data, (d) => d.avg_rating);
+      B.tr(m.vx).attr('x1', x(ax)).attr('x2', x(ax)).attr('y1', mg.top).attr('y2', h - mg.bottom);
+      B.tr(m.vy).attr('x1', mg.left).attr('x2', w - mg.right).attr('y1', y(ay)).attr('y2', y(ay));
+      m.q1.attr('x', mg.left + 4).attr('y', mg.top - 8);
+      m.q2.attr('x', w - mg.right - 4).attr('y', h - mg.bottom - 6);
+      const fillOf = (d) => d.median_price_per_guest <= ax && d.avg_rating >= ay ? '#3d6ff2' : d.median_price_per_guest > ax && d.avg_rating < ay ? '#d6336c' : '#ff7f50';
+      const g = m.gB.selectAll('g.b').data([...data].sort((a, b) => b.listings - a.listings), (d) => d.neighbourhood)
+        .join((e) => { const gg = e.append('g').attr('class', 'b').attr('opacity', 1).attr('transform', (d) => `translate(${x(d.median_price_per_guest)},${y(d.avg_rating)})`); gg.append('circle').attr('r', 0); gg.append('text').attr('class', 'bcn-lab-strong').attr('text-anchor', 'middle'); return gg; })
+        .order();
+      g.filter((d) => d.neighbourhood === sel).raise();
+      B.tr(g).attr('transform', (d) => `translate(${x(d.median_price_per_guest)},${y(d.avg_rating)})`).attr('opacity', (d) => sel && d.neighbourhood !== sel ? 0.3 : 1);
+      const c = g.select('circle').attr('class', 'bcn-hit').attr('stroke', (d) => d.neighbourhood === sel ? 'var(--color-fg)' : 'var(--color-panel)').attr('stroke-width', (d) => d.neighbourhood === sel ? 2.4 : 1.2).attr('fill-opacity', 0.8)
+        .on('mousemove', (event, d) => m.tip.show(event, [[d.neighbourhood], ['Median price per guest', d3.format(',.1f')(d.median_price_per_guest)], ['Avg rating', d3.format('.2f')(d.avg_rating)], ['Listings', B.fmt(d.listings)]], sel === d.neighbourhood ? 'Click to show every district' : 'Click to filter the page'))
+        .on('mouseleave', () => m.tip.hide())
+        .on('click', (event, d) => B.toggle({nb: d.neighbourhood}));
+      B.tr(c).attr('r', (d) => Math.max(4, r(d.listings))).attr('fill', fillOf);
+      B.tr(g.select('text')).attr('dy', (d) => -Math.max(4, r(d.listings)) - 4);
+      g.select('text').text((d) => d.neighbourhood);
+      // keep labels apart: the picked area first, then the biggest; any label that would overlap is left to the tooltip
+      const kept = [], lab = new Map();
+      g.select('text').each(function (d) { lab.set(d.neighbourhood, this); });
+      const order = [...data].sort((a, b) => (b.neighbourhood === sel) - (a.neighbourhood === sel) || b.listings - a.listings);
+      for (const d of order) {
+        const t = lab.get(d.neighbourhood);
+        const tw = t.getComputedTextLength();
+        const cx = x(d.median_price_per_guest), cy = y(d.avg_rating) - Math.max(4, r(d.listings)) - 8;
+        const box = [cx - tw / 2 - 3, cy - 8, cx + tw / 2 + 3, cy + 8];
+        const hit = kept.some((b) => !(box[2] < b[0] || box[0] > b[2] || box[3] < b[1] || box[1] > b[3]));
+        d3.select(t).attr('display', hit ? 'none' : null);
+        if (!hit) kept.push(box);
+      }
+    }
+  });
+
+  // ---------- segment heatmap ----------
+  dash.draw('heat', {
+    mount(el) {
+      const svg = d3.select(el).append('svg').attr('role', 'img').attr('aria-label', 'Heatmap of median price per guest by neighbourhood and traveller segment; click a cell to filter');
+      return {svg, gC: svg.append('g'), gR: svg.append('g'), gCells: svg.append('g'), tip: window.BCN.tip(el), msg: window.BCN.msg(el)};
+    },
+    update(el, m) {
+      const B = window.BCN;
+      if (!B.ready(el, ['seg_nb'], m)) return;
+      const data = dash.data('seg_nb').data;
+      const p = dash.params();
+      const chosen = p.segs ?? B.SEGS;
+      const segs = ['Solo Travellers', 'Couples / Honeymoon', 'Groups / Family / Friends'].filter((s) => data.some((d) => d.segment === s));
+      const nbs = [...new Set(data.map((d) => d.neighbourhood))].sort(d3.ascending);
+      if (!segs.length) { B.empty(m, 'No listings of the named segments in this view.'); return; }
+      const w = Math.max(220, el.clientWidth - 16);
+      const mg = {top: 26, right: 6, bottom: 6, left: 122};
+      const rowH = 27, h = mg.top + mg.bottom + rowH * nbs.length;
+      m.svg.attr('viewBox', `0 0 ${w} ${h}`).attr('height', h);
+      const x = d3.scaleBand().domain(segs).range([mg.left, w - mg.right]).padding(0.06);
+      const y = d3.scaleBand().domain(nbs).range([mg.top, h - mg.bottom]).padding(0.08);
+      const c = d3.scaleSequential([15, 60], (t) => d3.interpolateRgbBasis(['#bdf0e6', '#ffc845', '#ff7f50', '#d6336c', '#26236e'])(t)).clamp(true);
+      m.gC.selectAll('text').data(segs, (s) => s).join('text').attr('class', 'bcn-lab').attr('font-weight', 600)
+        .attr('x', (s) => x(s) + x.bandwidth() / 2).attr('y', mg.top - 9).attr('text-anchor', 'middle')
+        .attr('opacity', (s) => chosen.includes(s) ? 1 : 0.4).text((s) => B.SEG_SHORT[s]);
+      m.gR.selectAll('text').data(nbs, (n) => n).join('text').attr('class', 'bcn-lab')
+        .attr('x', mg.left - 8).attr('y', (n) => y(n) + y.bandwidth() / 2).attr('dy', '0.35em').attr('text-anchor', 'end')
+        .attr('font-weight', (n) => n === p.nb ? 700 : null).attr('opacity', (n) => p.nb && n !== p.nb ? 0.5 : 1).text((n) => n);
+      const dim = (d) => (p.nb && d.neighbourhood !== p.nb) || !chosen.includes(d.segment);
+      const cells = m.gCells.selectAll('g').data(data.filter((d) => segs.includes(d.segment)), (d) => d.key)
+        .join((e) => { const g = e.append('g'); g.append('rect').attr('rx', 4).attr('opacity', 1).attr('fill', (d) => c(d.median_price_per_guest)); g.append('text').attr('dy', '0.35em').attr('text-anchor', 'middle').attr('font-size', 11.5).attr('font-weight', 600).style('pointer-events', 'none'); return g; })
+        .attr('transform', (d) => `translate(${x(d.segment)},${y(d.neighbourhood)})`);
+      cells.select('rect').attr('class', 'bcn-hit').attr('width', x.bandwidth()).attr('height', y.bandwidth())
+        .on('mousemove', (event, d) => m.tip.show(event, [[d.neighbourhood + ' · ' + B.SEG_SHORT[d.segment]], ['Median per guest', d3.format(',.1f')(d.median_price_per_guest)], ['Listings', B.fmt(d.listings)]], 'Click to filter to this area and segment'))
+        .on('mouseleave', () => m.tip.hide())
+        .on('click', (event, d) => B.toggle({nb: d.neighbourhood, segs: [d.segment]}));
+      B.tr(cells.select('rect')).attr('fill', (d) => c(d.median_price_per_guest)).attr('opacity', (d) => dim(d) ? 0.28 : 1);
+      cells.select('text').attr('x', x.bandwidth() / 2).attr('y', y.bandwidth() / 2)
+        .attr('fill', (d) => d.median_price_per_guest >= 40 ? '#ffffff' : '#1c1a4d').attr('opacity', (d) => dim(d) ? 0.5 : 1)
+        .text((d) => d3.format(',.0f')(d.median_price_per_guest));
+    }
+  });
+
+  // ---------- host quality lollipops ----------
+  dash.draw('hosts', {
+    mount(el) {
+      const svg = d3.select(el).append('svg').attr('role', 'img').attr('aria-label', 'Lollipop chart of average guest rating by host size; click a host type to filter');
+      const m = {svg, tip: window.BCN.tip(el), msg: window.BCN.msg(el)};
+      m.gGrid = svg.append('g').attr('class', 'grid'); m.gX = svg.append('g');
+      m.title = svg.append('text').attr('class', 'bcn-axis-title').attr('text-anchor', 'middle').text('Average guest rating');
+      m.gD = svg.append('g');
+      return m;
+    },
+    update(el, m) {
+      const B = window.BCN;
+      if (!B.ready(el, ['host_q'], m)) return;
+      const data = dash.data('host_q').data.filter((d) => d.avg_rating != null);
+      if (!data.length) { B.empty(m, 'No rated listings in this view.'); return; }
+      const sel = dash.params().host;
+      const w = Math.max(220, el.clientWidth - 16), h = 300;
+      const mg = {top: 18, right: 30, bottom: 40, left: 16};
+      m.svg.attr('viewBox', `0 0 ${w} ${h}`).attr('height', h);
+      const lo = Math.min(4.3, d3.min(data, (d) => d.avg_rating) - 0.05), hi = Math.max(4.75, d3.max(data, (d) => d.avg_rating) + 0.05);
+      const x = d3.scaleLinear().domain([lo, hi]).range([mg.left, w - mg.right]);
+      const y = d3.scaleBand().domain(B.HOSTS).range([mg.top, h - mg.bottom]).padding(0.45);
+      const col = {'Single-listing host': '#3d6ff2', '2–5 listings': '#ff7f50', '6+ listings (commercial)': '#d6336c'};
+      m.gGrid.attr('transform', `translate(0,${h - mg.bottom})`); B.tr(m.gGrid).call(d3.axisBottom(x).ticks(5).tickSize(-(h - mg.top - mg.bottom)).tickFormat(''));
+      m.gX.attr('transform', `translate(0,${h - mg.bottom})`); B.tr(m.gX).call(d3.axisBottom(x).ticks(5).tickFormat(d3.format('.2f')).tickSizeOuter(0));
+      m.title.attr('x', (mg.left + w - mg.right) / 2).attr('y', h - 6);
+      const g = m.gD.selectAll('g.h').data(data, (d) => d.host_type)
+        .join((e) => { const gg = e.append('g').attr('class', 'h').attr('opacity', 1); gg.append('text').attr('class', 'bcn-lab').attr('y', -14); gg.append('line').attr('stroke-width', 3).attr('stroke-linecap', 'round').attr('opacity', 0.45).attr('x2', x(lo)); gg.append('circle').attr('r', 9).attr('cx', x(lo)); gg.append('text').attr('class', 'bcn-lab-strong').attr('dy', '0.35em').attr('x', x(lo)); return gg; })
+        .attr('transform', (d) => `translate(0,${y(d.host_type) + y.bandwidth() / 2})`);
+      B.tr(g).attr('opacity', (d) => sel && d.host_type !== sel ? 0.32 : 1);
+      g.select('text.bcn-lab').attr('x', mg.left).attr('font-weight', (d) => d.host_type === sel ? 700 : null).text((d) => d.host_type + ' · ' + B.fmt(d.listings) + ' listings');
+      B.tr(g.select('line').attr('x1', x(lo)).attr('stroke', (d) => col[d.host_type])).attr('x2', (d) => x(d.avg_rating));
+      const dot = g.select('circle').attr('class', 'bcn-hit').attr('fill', (d) => col[d.host_type])
+        .attr('stroke', (d) => d.host_type === sel ? 'var(--color-fg)' : 'none').attr('stroke-width', 2.4)
+        .on('mousemove', (event, d) => m.tip.show(event, [[d.host_type], ['Avg rating', d3.format('.2f')(d.avg_rating)], ['Median price', d.median_price == null ? 'n/a' : d3.format(',.0f')(d.median_price)], ['Listings', B.fmt(d.listings)]], sel === d.host_type ? 'Click to show every host' : 'Click to filter the page'))
+        .on('mouseleave', () => m.tip.hide())
+        .on('click', (event, d) => B.toggle({host: d.host_type}));
+      B.tr(dot).attr('cx', (d) => x(d.avg_rating));
+      B.tr(g.select('text.bcn-lab-strong')).attr('x', (d) => x(d.avg_rating) + 14);
+      g.select('text.bcn-lab-strong').text((d) => d3.format('.2f')(d.avg_rating));
+    }
+  });
+</script>
+
+<footer class="site-foot">
+  <span>Built by Chi Hao Huynh as a redesign for MKTG3008 · Data: Barcelona Airbnb listings, July 2017 · District outlines: Ajuntament de Barcelona open data · Charts drawn with <a href="https://d3js.org" rel="noopener">D3</a></span>
+  <span><a href="https://public.tableau.com/app/profile/chi.hao.huynh/viz/BarcelonaAirbnbInsights_17957551338870/BarcelonaAirbnbInsights" rel="noopener">Tableau version</a> · <button type="button" class="theme-btn" id="theme-btn">Dark / light</button></span>
+</footer>
+</main>
+<script>
+  // theme switch: remembers the choice in this browser only
+  (function () {
+    const root = document.documentElement;
+    try { const t = localStorage.getItem('bcn-theme'); if (t) root.dataset.theme = t; } catch (e) {}
+    document.getElementById('theme-btn').addEventListener('click', () => {
+      const dark = root.dataset.theme ? root.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+      root.dataset.theme = dark ? 'light' : 'dark';
+      try { localStorage.setItem('bcn-theme', root.dataset.theme); } catch (e) {}
+      if (window.dash) window.dash.setParams({});
+    });
+  })();
+</script>
+</body>
+</html>
